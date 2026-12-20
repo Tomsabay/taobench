@@ -355,7 +355,7 @@ html, body {
 
 .split-2 {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -364,6 +364,7 @@ html, body {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 18px 20px;
+  min-width: 0;
 }
 
 .card-head {
@@ -644,6 +645,7 @@ tbody tr.selected {
   font-size: 11px;
   color: var(--muted);
   word-break: break-all;
+  overflow-wrap: anywhere;
   line-height: 1.45;
 }
 

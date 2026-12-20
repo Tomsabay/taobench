@@ -18,6 +18,16 @@ AI engineering teams and dTAO capital allocators face two blind spots on Bittens
 
 **TaoBench** solves both in one zero-dependency stack: a **live browser terminal**, a **Node.js CLI/SDK**, and a **Model Context Protocol (MCP) server** uniting **10 distinct Bittensor subnets** plus direct **Subtensor Finney Mainnet JSON-RPC**.
 
+## Live Mainnet Screenshots (`v1.2.0`)
+
+| AI Cost & TEE Router + SN64/SN51 Break-Even + Finney SHA-256 Receipt | 10-Subnet Commodity Matrix + Live 256-UID Metagraph |
+|---|---|
+| ![SN64 Arbitrage & Finney SHA-256 Receipt](./docs/assets/shot_01_arbitrage.png) | ![10-Subnet Commodity & Risk Matrix](./docs/assets/shot_02_matrix.png) |
+
+| Constant-Product dTAO AMM Slippage Simulator (`x·y=k`) | Interactive In-Browser MCP JSON-RPC 2.0 Playground (`verify_finney_rpc_state`) |
+|---|---|
+| ![dTAO AMM Slippage Simulator](./docs/assets/shot_03_amm.png) | ![MCP JSON-RPC 2.0 Playground](./docs/assets/shot_04_mcp.png) |
+
 ---
 
 ## Architecture & Multi-Subnet Integration (10 Distinct Subnets)
