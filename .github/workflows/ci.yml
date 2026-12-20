@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build web bundle & syntax-check all modules
+        run: npm run check
+      - name: Run deterministic unit & MCP protocol tests
+        run: npm test
+      - name: Verify CLI help & MCP stdio handshake
+        run: |
+          node src/cli/taobench.mjs --help
+          printf '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' | node src/mcp/server.mjs

@@ -1,0 +1,33 @@
+{
+  "name": "taobench",
+  "version": "1.0.0",
+  "description": "Multi-Subnet Bittensor AI Workload Arbitrage, Live Commodity Verification, dTAO AMM Slippage & MCP Copilot",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "taobench": "./src/cli/taobench.mjs",
+    "taobench-mcp": "./src/mcp/server.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/math.test.mjs test/engine.test.mjs",
+    "test:live": "TAOBENCH_LIVE=1 node --test test/live-mainnet.test.mjs",
+    "cli": "node src/cli/taobench.mjs",
+    "mcp": "node src/mcp/server.mjs",
+    "build:web": "node -e \"import('node:fs').then(fs=>{fs.mkdirSync('docs/core',{recursive:true});for(const f of ['constants.mjs','math.mjs','clients.mjs','engine.mjs'])fs.copyFileSync('src/core/'+f,'docs/core/'+f);})\"",
+    "check": "npm run build:web && node --check src/core/constants.mjs && node --check src/core/math.mjs && node --check src/core/clients.mjs && node --check src/core/engine.mjs && node --check src/cli/taobench.mjs && node --check src/mcp/server.mjs && node --check docs/app.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "bittensor",
+    "dtao",
+    "chutes",
+    "subnets",
+    "mcp",
+    "ai-inference",
+    "arbitrage",
+    "defi",
+    "tee"
+  ]
+}

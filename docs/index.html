@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaoBench — Multi-Subnet Bittensor Arbitrage & Commodity Audit Terminal</title>
+  <meta name="description" content="Live multi-subnet Bittensor AI inference cost arbitrage (SN64 Chutes), 10-subnet commodity & metagraph risk audit, dTAO AMM slippage simulator, and MCP copilot." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="grid-backdrop" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-sigil">τ</span>
+        <div>
+          <div class="brand-name">TaoBench <span class="badge-live" id="live-pill">CONNECTING MAINNET</span></div>
+          <div class="brand-sub">10-Subnet Bittensor Arbitrage · Commodity Forensics · dTAO AMM · MCP</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="ghost-link" href="https://github.com/Tomsabay/taobench" target="_blank" rel="noopener">GitHub MIT</a>
+        <button id="refresh-btn" class="btn-amber" type="button">↻ Sync Live Mainnet</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Hero Strip -->
+    <section class="hero reveal">
+      <div class="hero-copy">
+        <p class="eyebrow">2026 BITTENSOR GLOBAL HACKATHON · TRACK 3 (MULTI-SUBNET)</p>
+        <h1>Real commodity economics across <em>10 live Bittensor subnets</em> — zero mocks, zero API keys.</h1>
+        <p class="lead">
+          Route production AI workloads to decentralized <strong>SN64 Chutes TEE</strong> models at up to <strong>95%+</strong> lower cost than centralized clouds, audit whether on-chain dTAO emissions are backed by real miner decentralization &amp; off-chain output, and simulate exact constant-product AMM slippage live from Finney.
+        </p>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <span class="kpi-label">TAO / USD (MAINNET)</span>
+          <strong class="kpi-value mono" id="kpi-tao">—</strong>
+          <span class="kpi-meta mono" id="kpi-subnets">142 on-chain subnets</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">SN64 LIVE MODELS</span>
+          <strong class="kpi-value mono jade" id="kpi-models">—</strong>
+          <span class="kpi-meta mono" id="kpi-tee-count">Hardware TEE verified</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">SN64 IDLE GPU FLEET</span>
+          <strong class="kpi-value mono amber" id="kpi-gpus">—</strong>
+          <span class="kpi-meta mono" id="kpi-gpu-skus">Live node capacity</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">BEST ANNUAL ARBITRAGE</span>
+          <strong class="kpi-value mono jade" id="kpi-savings">—</strong>
+          <span class="kpi-meta mono" id="kpi-savings-sub">vs centralized baseline</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="TaoBench Workspaces">
+      <button class="tab-btn active" data-tab="arbitrage" role="tab" aria-selected="true">01 · AI Cost &amp; TEE Router (SN64)</button>
+      <button class="tab-btn" data-tab="matrix" role="tab" aria-selected="false">02 · 10-Subnet Commodity &amp; Risk Matrix</button>
+      <button class="tab-btn" data-tab="amm" role="tab" aria-selected="false">03 · dTAO AMM Slippage Simulator</button>
+      <button class="tab-btn" data-tab="fleet" role="tab" aria-selected="false">04 · Live GPU Fleet Radar</button>
+      <button class="tab-btn" data-tab="mcp" role="tab" aria-selected="false">05 · MCP &amp; CLI Studio</button>
+    </nav>
+
+    <!-- TAB 1: AI ARBITRAGE & TEE ROUTER -->
+    <section id="tab-arbitrage" class="panel active">
+      <div class="controls-grid">
+        <div class="control">
+          <label for="profile-select">Workload Profile</label>
+          <select id="profile-select">
+            <option value="coding" selected>Autonomous Coding &amp; PR Agent (75/25 in/out)</option>
+            <option value="tee-confidential">Confidential TEE Legal / Medical / Finance</option>
+            <option value="reasoning">Deep Research &amp; Multi-Step Reasoning (60/40)</option>
+            <option value="batch-llm">High-Volume Classification &amp; Extraction (85/15)</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="baseline-select">Centralized Baseline</label>
+          <select id="baseline-select">
+            <option value="claude-3-7-sonnet" selected>Anthropic · Claude 3.7 Sonnet ($3 / $15)</option>
+            <option value="gpt-4o">OpenAI · GPT-4o ($2.50 / $10)</option>
+            <option value="gemini-2-5-pro">Google · Gemini 2.5 Pro ($1.25 / $10)</option>
+            <option value="aws-bedrock-llama-70b">AWS Bedrock · Llama 3.3 70B ($0.72 / $0.72)</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="volume-range">Monthly Volume: <span id="volume-label" class="mono amber">80M tokens</span></label>
+          <input id="volume-range" type="range" min="10" max="500" step="10" value="80" />
+        </div>
+        <div class="control toggle-control">
+          <label class="checkbox-label">
+            <input id="tee-toggle" type="checkbox" />
+            <span>Require Hardware TEE Enclave Only</span>
+          </label>
+          <span class="hint">Filters live SN64 Chutes endpoints running confidential TEE hardware.</span>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Live Ranked SN64 Chutes Models</h2>
+            <span class="mono muted" id="router-meta">Click any row to update SDK snippet</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model (SN64 Chutes)</th>
+                  <th>Enc</th>
+                  <th class="num">In / Out ($/1M)</th>
+                  <th class="num">5m Util</th>
+                  <th class="num">SN64 / Mo</th>
+                  <th class="num">Saved %</th>
+                  <th class="num">Annual Saved</th>
+                </tr>
+              </thead>
+              <tbody id="router-tbody">
+                <tr><td colspan="7" class="empty-row mono">Fetching live SN64 pricing &amp; utilization…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card code-card">
+          <div class="card-head">
+            <h2>Runnable OpenAI-Compatible Router</h2>
+            <button id="copy-snippet-btn" class="btn-subtle" type="button">Copy Snippet</button>
+          </div>
+          <p class="card-note" id="selected-model-note">Drop-in replacement for centralized OpenAI/Anthropic calls routed over Bittensor SN64 Chutes.</p>
+          <pre class="code-box mono" id="router-code">// Loading live SN64 recommendation...</pre>
+          <div class="arbitrage-summary" id="arbitrage-summary"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 10-SUBNET COMMODITY & RISK MATRIX -->
+    <section id="tab-matrix" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>10-Subnet Commodity Proof vs. Emission Reality</h2>
+            <p class="card-note">Live on-chain dTAO emissions, Nakamoto decentralization, HHI concentration, 100-TAO AMM slippage, and off-chain commodity liveness (Chutes live fleet + HuggingFace SN13/SN120/SN18). Click any subnet to inspect its live 256-UID metagraph.</p>
+          </div>
+          <span class="mono muted" id="matrix-timestamp">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Subnet</th>
+                <th>Category &amp; Commodity</th>
+                <th class="num">Grade</th>
+                <th class="num">Emission</th>
+                <th class="num">Active Miners</th>
+                <th class="num">Nakamoto</th>
+                <th class="num">HHI</th>
+                <th class="num">2% Down Depth</th>
+                <th class="num">100T Slip</th>
+                <th>Verification</th>
+              </tr>
+            </thead>
+            <tbody id="matrix-tbody">
+              <tr><td colspan="10" class="empty-row mono">Auditing 10 live Bittensor subnets…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card drawer-card" id="metagraph-drawer">
+        <div class="card-head">
+          <h3 id="drawer-title">Live Per-UID Metagraph Forensics — Click a subnet above</h3>
+          <span class="mono muted" id="drawer-latency"></span>
+        </div>
+        <div id="drawer-body" class="drawer-grid">
+          <p class="muted">Select any subnet row in the matrix to fetch its live Finney metagraph (`/metagraph/{netuid}/`) and compute miner incentive Gini, validator stake concentration, and risk flags in real time.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: dTAO AMM SLIPPAGE SIMULATOR -->
+    <section id="tab-amm" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Constant-Product dTAO AMM Slippage Simulator (<span class="mono">x · y = k</span>)</h2>
+            <p class="card-note">Uses live on-chain <span class="mono">root_in_pool</span> (TAO) and <span class="mono">alpha_in_pool</span> reserves across all 10 subnets to compute exact staking/unstaking execution impact before capital moves.</p>
+          </div>
+          <div class="amm-slider-wrap">
+            <label for="tao-trade-range">Trade Size: <strong id="tao-trade-label" class="mono amber">250 TAO</strong> (<span id="tao-trade-usd" class="mono muted">—</span>)</label>
+            <input id="tao-trade-range" type="range" min="10" max="5000" step="10" value="250" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Subnet</th>
+                <th class="num">Spot Price (τ)</th>
+                <th class="num">Pool TAO Reserve</th>
+                <th class="num">Alpha Out (Buy)</th>
+                <th class="num">Buy Slippage</th>
+                <th class="num">Sell Slippage</th>
+                <th class="num">Round-Trip Cost</th>
+                <th>Liquidity Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="amm-tbody">
+              <tr><td colspan="8" class="empty-row mono">Loading live dTAO pool reserves…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LIVE GPU FLEET RADAR -->
+    <section id="tab-fleet" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>SN64 Chutes Decentralized GPU Fleet Radar</h2>
+            <p class="card-note">Live hardware inventory reported directly by Bittensor Subnet 64 (<span class="mono">api.chutes.ai/nodes/</span>) — proof of physical decentralized AI capacity backing dTAO emissions.</p>
+          </div>
+          <span class="mono jade" id="fleet-summary-pill">—</span>
+        </div>
+        <div id="fleet-bars" class="fleet-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MCP & CLI STUDIO -->
+    <section id="tab-mcp" class="panel">
+      <div class="split-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Model Context Protocol (MCP) Server</h2>
+            <button id="copy-mcp-btn" class="btn-subtle" type="button">Copy MCP Config</button>
+          </div>
+          <p class="card-note">Attach <span class="mono">taobench-mcp</span> to Claude Desktop, Cursor, OpenClaw, or LangChain to give any autonomous agent live access to 5 Bittensor multi-subnet tools with zero API keys.</p>
+          <pre class="code-box mono" id="mcp-config">{
+  "mcpServers": {
+    "taobench": {
+      "command": "node",
+      "args": ["/path/to/taobench/src/mcp/server.mjs"]
+    }
+  }
+}</pre>
+          <ul class="tool-list">
+            <li><code class="mono amber">route_inference_sn64</code> — Live SN64 Chutes cost &amp; TEE arbitrage router</li>
+            <li><code class="mono amber">audit_subnet_metagraph</code> — Live Gini/HHI/Nakamoto + AMM slippage for any NetUID</li>
+            <li><code class="mono amber">compare_multi_subnet_health</code> — 10-subnet cross-audit with Finney RPC proof</li>
+            <li><code class="mono amber">get_gpu_fleet_capacity</code> — Real-time SN64 RTX/A100/H100/H200 idle hardware</li>
+            <li><code class="mono amber">verify_finney_rpc_state</code> — Direct Finney Subtensor JSON-RPC block &amp; peer check</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Zero-Dependency CLI Quickstart</h2>
+          </div>
+          <p class="card-note">Verify every metric locally from the terminal on Node 20+ with zero external npm dependencies:</p>
+          <pre class="code-box mono">git clone https://github.com/Tomsabay/taobench.git
+cd taobench
+
+# Run deterministic unit tests + live Mainnet integration suite
+npm test
+npm run test:live
+
+# 10-subnet live matrix with Finney RPC block proof
+node src/cli/taobench.mjs compare
+
+# Route 80M tokens/mo coding workload to SN64 TEE models
+node src/cli/taobench.mjs route --profile coding --tokens 80 --tee
+
+# Deep metagraph Gini/HHI + constant-product AMM audit on SN64
+node src/cli/taobench.mjs audit 64
+
+# Live SN64 GPU fleet & direct Finney RPC verification
+node src/cli/taobench.mjs fleet
+node src/cli/taobench.mjs rpc</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner mono">
+      <span>TaoBench v1.0.0 · MIT License · Built for 2026 Bittensor Global Hackathon (Track 3)</span>
+      <span>Live Public Sources: Taoswap API · Chutes SN64 API · HuggingFace · Finney RPC</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
