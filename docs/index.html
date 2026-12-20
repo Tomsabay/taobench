@@ -111,7 +111,10 @@
         <div class="card">
           <div class="card-head">
             <h2>Live Ranked SN64 Chutes Models</h2>
-            <span class="mono muted" id="router-meta">Click any row to update SDK snippet</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="mono muted" id="router-meta">Click any row to update SDK snippet</span>
+              <button id="export-csv-btn" class="btn-subtle" type="button">↓ Export CSV</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
@@ -153,7 +156,10 @@
             <h2>10-Subnet Commodity Proof vs. Emission Reality</h2>
             <p class="card-note">Live on-chain dTAO emissions, Nakamoto decentralization, HHI concentration, 100-TAO AMM slippage, and off-chain commodity liveness (Chutes live fleet + HuggingFace SN13/SN120/SN18). Click any subnet to inspect its live 256-UID metagraph.</p>
           </div>
-          <span class="mono muted" id="matrix-timestamp">—</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="mono muted" id="matrix-timestamp">—</span>
+            <button id="export-json-btn" class="btn-subtle" type="button">↓ Export Audit JSON</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -162,17 +168,16 @@
                 <th>Subnet</th>
                 <th>Category &amp; Commodity</th>
                 <th class="num">Grade</th>
+                <th class="num">7d Alpha</th>
                 <th class="num">Emission</th>
-                <th class="num">Active Miners</th>
-                <th class="num">Nakamoto</th>
-                <th class="num">HHI</th>
-                <th class="num">2% Down Depth</th>
+                <th class="num">Miner Pay/Day</th>
+                <th class="num">Nak / HHI</th>
                 <th class="num">100T Slip</th>
                 <th>Verification</th>
               </tr>
             </thead>
             <tbody id="matrix-tbody">
-              <tr><td colspan="10" class="empty-row mono">Auditing 10 live Bittensor subnets…</td></tr>
+              <tr><td colspan="9" class="empty-row mono">Auditing 10 live Bittensor subnets…</td></tr>
             </tbody>
           </table>
         </div>
@@ -262,6 +267,19 @@
             <li><code class="mono amber">get_gpu_fleet_capacity</code> — Real-time SN64 RTX/A100/H100/H200 idle hardware</li>
             <li><code class="mono amber">verify_finney_rpc_state</code> — Direct Finney Subtensor JSON-RPC block &amp; peer check</li>
           </ul>
+          <div class="mcp-playground">
+            <div class="card-head" style="margin-top:16px;margin-bottom:8px;">
+              <h3>Interactive JSON-RPC 2.0 Tool Playground</h3>
+              <span class="mono jade" id="mcp-play-latency">Click any tool to execute live</span>
+            </div>
+            <div class="mcp-btn-row">
+              <button class="btn-subtle mcp-run-btn" data-tool="route_inference_sn64" type="button">▶ route_inference_sn64</button>
+              <button class="btn-subtle mcp-run-btn" data-tool="audit_subnet_metagraph" type="button">▶ audit_subnet_metagraph(64)</button>
+              <button class="btn-subtle mcp-run-btn" data-tool="compare_multi_subnet_health" type="button">▶ compare_multi_subnet_health</button>
+              <button class="btn-subtle mcp-run-btn" data-tool="get_gpu_fleet_capacity" type="button">▶ get_gpu_fleet_capacity</button>
+            </div>
+            <pre class="code-box mono" id="mcp-play-output" style="max-height:240px;margin-top:10px;">// Click a live MCP tool above to see the exact JSON-RPC 2.0 request &amp; live Bittensor Mainnet response.</pre>
+          </div>
         </div>
         <div class="card">
           <div class="card-head">

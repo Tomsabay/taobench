@@ -22,12 +22,14 @@ import { scoreSubnetHealth, simulateDtaoSlippage } from './core/math.mjs';
 
 const state = {
   subnetsRaw: [],
+  rewardsById: new Map(),
   taoUsd: 0,
   chutesModels: { total: 0, items: [] },
   chutesUtil: { entries: [] },
   chutesNodes: { nodes: {} },
   hfByOrg: new Map(),
   trackedRows: [],
+  lastArbitrage: null,
   selectedModel: null,
 };
 
@@ -108,6 +110,7 @@ async function renderArbitrage() {
   }
 
   const best = res.recommended[0];
+  state.lastArbitrage = res;
   $('kpi-savings').textContent = `${fmtUsd(best.arbitrage.annualSavingsUsd)}/yr`;
   $('kpi-savings-sub').textContent = `-${best.arbitrage.savingsPct.toFixed(1)}% vs ${res.baseline.provider}`;
   $('router-meta').textContent = `${res.eligibleCandidates} eligible · ${res.baseline.label}`;
@@ -196,10 +199,18 @@ function buildTrackedRows() {
       commoditySignalStrength: signalStrength,
     });
 
+    const rw = state.rewardsById.get(meta.netuid) || {};
+    const dailyMinerRewardsTao = Number(rw.rewards_tao) || 0;
+    const dailyMinerRewardsUsd =
+      dailyMinerRewardsTao > 0 && state.taoUsd > 0 ? dailyMinerRewardsTao * state.taoUsd : 0;
+    const accountsPaid = Number(rw.accounts_paid) || 0;
+
     rows.push({
       ...meta,
       name: raw.name || meta.name,
       priceTao: Number(raw.price) || 0,
+      change7dPct: Number(raw.price_evolution_d_7) || 0,
+      sparkline7d: Array.isArray(raw.sparkline_7d) ? raw.sparkline_7d : [],
       emissionPercent: Number(raw.emission_percent) || 0,
       activeMiners: Number(raw.active_miners) || 0,
       nakamoto: Number(raw.nakamoto_coefficient) || 0,
@@ -208,6 +219,8 @@ function buildTrackedRows() {
       taoInPool: taoReserve,
       alphaInPool: alphaReserve,
       slip100Pct: slip100.buySlippagePct,
+      dailyMinerRewardsUsd,
+      accountsPaid,
       commodityVerified,
       proofLabel,
       health,
@@ -216,6 +229,29 @@ function buildTrackedRows() {
 
   rows.sort((a, b) => b.health.total - a.health.total);
   state.trackedRows = rows;
+}
+
+function renderSparklineSvg(points, changePct) {
+  const vals = (points || []).map(Number).filter(Number.isFinite);
+  if (vals.length < 2) return '<span class="muted">—</span>';
+  const step = Math.max(1, Math.floor(vals.length / 28));
+  const sampled = vals.filter((_, i) => i % step === 0);
+  if (sampled[sampled.length - 1] !== vals[vals.length - 1]) sampled.push(vals[vals.length - 1]);
+  const min = Math.min(...sampled);
+  const max = Math.max(...sampled);
+  const span = max - min || 1;
+  const w = 74;
+  const h = 22;
+  const coords = sampled
+    .map((v, i) => {
+      const x = ((i / (sampled.length - 1)) * (w - 4) + 2).toFixed(1);
+      const y = (h - 3 - ((v - min) / span) * (h - 6)).toFixed(1);
+      return `${x},${y}`;
+    })
+    .join(' ');
+  const stroke = changePct >= 0 ? '#00d68f' : '#ff4d5e';
+  const pctStr = `${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}%`;
+  return `<svg class="sparkline-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${stroke}" stroke-width="1.6" points="${coords}"/></svg><div class="mono" style="font-size:10px;color:${stroke};">${pctStr}</div>`;
 }
 
 function renderMatrix() {
@@ -231,11 +267,16 @@ function renderMatrix() {
           <div class="muted" style="font-size:11px;">${escapeHtml(s.commodity)}</div>
         </td>
         <td class="num"><span class="pill pill-grade-${s.health.grade}">${s.health.grade} · ${s.health.total}</span></td>
+        <td class="num">${renderSparklineSvg(s.sparkline7d, s.change7dPct)}</td>
         <td class="num mono">${s.emissionPercent.toFixed(2)}%</td>
-        <td class="num mono ${s.activeMiners < 10 ? 'crimson' : ''}">${s.activeMiners}</td>
-        <td class="num mono ${s.nakamoto <= 5 ? 'crimson' : 'jade'}">${s.nakamoto}</td>
-        <td class="num mono ${s.hhiNormalized >= 0.1 ? 'crimson' : ''}">${s.hhiNormalized.toFixed(3)}</td>
-        <td class="num mono">${fmtUsd(s.depthDown2PctUsd)}</td>
+        <td class="num mono">
+          <div>${s.dailyMinerRewardsUsd > 0 ? fmtUsd(s.dailyMinerRewardsUsd) : '—'}</div>
+          <div class="muted" style="font-size:10px;">${s.accountsPaid > 0 ? `${s.accountsPaid} paid` : `${s.activeMiners} miners`}</div>
+        </td>
+        <td class="num mono">
+          <span class="${s.nakamoto <= 5 ? 'crimson' : 'jade'}">N=${s.nakamoto}</span>
+          <div class="muted" style="font-size:10px;">HHI ${s.hhiNormalized.toFixed(3)}</div>
+        </td>
         <td class="num mono">${s.slip100Pct.toFixed(2)}%</td>
         <td><span class="pill ${s.commodityVerified ? 'pill-tee' : 'pill-std'}">${escapeHtml(s.proofLabel)}</span></td>
       </tr>
@@ -325,6 +366,7 @@ async function syncAllLive() {
     ]);
 
     state.subnetsRaw = subsRes.subnets;
+    state.rewardsById = new Map((rewardsRes.subnets || []).map((r) => [Number(r.netuid), r]));
     state.taoUsd = rewardsRes.taoUsd || 0;
     state.chutesModels = modelsRes;
     state.chutesUtil = utilRes;
@@ -379,6 +421,91 @@ function wireEvents() {
     await navigator.clipboard.writeText($('mcp-config').textContent);
     $('copy-mcp-btn').textContent = 'Copied ✓';
     setTimeout(() => ($('copy-mcp-btn').textContent = 'Copy MCP Config'), 1500);
+  });
+
+  $('export-csv-btn').addEventListener('click', () => {
+    if (!state.lastArbitrage?.recommended?.length) return;
+    const header = 'model,tee,input_usd_per_1m,output_usd_per_1m,util_5m,sn64_monthly_usd,baseline_monthly_usd,savings_pct,annual_savings_usd';
+    const lines = state.lastArbitrage.recommended.map((m) =>
+      [
+        `"${m.name}"`,
+        m.tee,
+        m.inputPerMUsd,
+        m.outputPerMUsd,
+        m.utilization5m,
+        m.arbitrage.decentralizedMonthlyUsd,
+        m.arbitrage.centralizedMonthlyUsd,
+        m.arbitrage.savingsPct,
+        m.arbitrage.annualSavingsUsd,
+      ].join(',')
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `taobench-sn64-arbitrage-${Date.now()}.csv`;
+    a.click();
+  });
+
+  $('export-json-btn').addEventListener('click', () => {
+    const payload = {
+      generatedAt: new Date().toISOString(),
+      taoUsd: state.taoUsd,
+      totalSubnetsOnChain: state.subnetsRaw.length,
+      trackedSubnets: state.trackedRows.map(({ sparkline7d, ...rest }) => rest),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `taobench-10subnet-audit-${Date.now()}.json`;
+    a.click();
+  });
+
+  document.querySelectorAll('.mcp-run-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const tool = btn.dataset.tool;
+      const t0 = performance.now();
+      $('mcp-play-latency').textContent = `Running ${tool}…`;
+      const rpcReq = {
+        jsonrpc: '2.0',
+        id: Math.floor(Math.random() * 9000) + 1000,
+        method: 'tools/call',
+        params: { name: tool, arguments: tool === 'audit_subnet_metagraph' ? { netuid: 64 } : {} },
+      };
+      try {
+        let result;
+        if (tool === 'route_inference_sn64') {
+          const r = await routeInferenceWorkload(
+            { profile: 'coding', monthlyMillions: 80, teeOnly: true, topK: 3 },
+            {
+              fetchChutesModels: async () => state.chutesModels,
+              fetchChutesUtilization: async () => state.chutesUtil,
+              fetchChutesNodes: async () => state.chutesNodes,
+            }
+          );
+          result = { top3: r.recommended.map((m) => ({ model: m.name, tee: m.tee, util5m: m.utilization5m, annualSavingsUsd: m.arbitrage.annualSavingsUsd })), gpuIdle: r.gpuFleet.totalIdle };
+        } else if (tool === 'audit_subnet_metagraph') {
+          const r = await auditSubnet(64, {
+            subnetsCache: state.subnetsRaw,
+            fetchTaoswapMetagraph,
+            fetchChutesModels: async () => state.chutesModels,
+          });
+          result = { netuid: r.netuid, name: r.name, grade: r.health.grade, score: r.health.total, minerGini: r.metagraph.minerIncentiveConcentration.gini, validatorNakamoto: r.metagraph.validatorStakeConcentration.nakamoto, slippage100TaoPct: r.slippage.tao100.buySlippagePct, commodityProof: r.commodityProof.summary };
+        } else if (tool === 'compare_multi_subnet_health') {
+          result = {
+            taoUsd: state.taoUsd,
+            tracked: state.trackedRows.map((s) => ({ netuid: s.netuid, name: s.name, grade: s.health.grade, score: s.health.total, emissionPct: s.emissionPercent, dailyMinerUsd: Math.round(s.dailyMinerRewardsUsd), verified: s.commodityVerified })),
+          };
+        } else {
+          result = summarizeGpuFleet(state.chutesNodes.nodes);
+        }
+        const ms = Math.round(performance.now() - t0);
+        $('mcp-play-latency').textContent = `${tool} OK · ${ms}ms live`;
+        $('mcp-play-output').textContent = JSON.stringify({ request: rpcReq, response: { jsonrpc: '2.0', id: rpcReq.id, result } }, null, 2);
+      } catch (err) {
+        $('mcp-play-latency').textContent = `Error`;
+        $('mcp-play-output').textContent = String(err?.message || err);
+      }
+    });
   });
 }
 

@@ -590,6 +590,17 @@ tbody tr.selected {
   color: var(--muted);
 }
 
+.mcp-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sparkline-svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 .footer {
   border-top: 1px solid var(--border);
   padding: 18px 24px;

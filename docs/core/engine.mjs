@@ -436,7 +436,13 @@ export async function compareTrackedSubnets(deps = {}) {
       slippage100TaoPct: slip100.buySlippagePct,
       taoInPool: taoReserve,
       alphaInPool: alphaReserve,
-      dailyMinerRewardsUsd: Number(rw.daily_usd || rw.usd || 0) || null,
+      sparkline7d: Array.isArray(raw.sparkline_7d) ? raw.sparkline_7d : [],
+      dailyMinerRewardsTao: Number(rw.rewards_tao) || 0,
+      dailyMinerRewardsUsd:
+        Number(rw.rewards_tao) > 0 && rewardsRes.taoUsd > 0
+          ? Number((Number(rw.rewards_tao) * rewardsRes.taoUsd).toFixed(2))
+          : null,
+      accountsPaid: Number(rw.accounts_paid) || 0,
       health,
     });
   }
