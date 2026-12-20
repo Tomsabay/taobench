@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  canonicalizeAuditReceipt,
   computeConcentration,
   computeGini,
   computeInferenceArbitrage,
+  computeServerlessVsDedicatedBreakeven,
+  computeSha256Hex,
   scoreSubnetHealth,
   simulateDtaoSlippage,
 } from '../src/core/math.mjs';
@@ -105,4 +108,42 @@ test('scoreSubnetHealth distinguishes decentralized verified subnet from concent
   assert.ok(weak.flags.some((f) => /Low active miner/i.test(f)));
   assert.ok(weak.flags.some((f) => /High concentration/i.test(f)));
   assert.ok(weak.flags.some((f) => /Thin dTAO pool/i.test(f)));
+});
+
+test('computeServerlessVsDedicatedBreakeven accurately identifies SN64 vs SN51 crossover', () => {
+  // Blended = 0.75*0.04 + 0.25*0.16 = 0.03 + 0.04 = $0.07/1M; 730h * $0.34 = $248.20/mo => breakeven = 3545.7M
+  const lowVol = computeServerlessVsDedicatedBreakeven({
+    monthlyMillions: 80,
+    inputRatio: 0.75,
+    outputRatio: 0.25,
+    chuteInputPerMUsd: 0.04,
+    chuteOutputPerMUsd: 0.16,
+    gpuHourlyUsd: 0.34,
+  });
+  assert.equal(lowVol.recommendedTier, 'SN64_SERVERLESS');
+  assert.equal(lowVol.serverlessMonthlyUsd, 5.6);
+  assert.equal(lowVol.dedicatedMonthlyUsd, 248.2);
+  assert.ok(lowVol.breakEvenMillions > 3500 && lowVol.breakEvenMillions < 3600);
+
+  const highVol = computeServerlessVsDedicatedBreakeven({
+    monthlyMillions: 5000,
+    inputRatio: 0.75,
+    outputRatio: 0.25,
+    chuteInputPerMUsd: 0.04,
+    chuteOutputPerMUsd: 0.16,
+    gpuHourlyUsd: 0.34,
+  });
+  assert.equal(highVol.recommendedTier, 'SN51_DEDICATED');
+  assert.equal(highVol.serverlessMonthlyUsd, 350);
+});
+
+test('canonicalizeAuditReceipt and computeSha256Hex produce deterministic key-order-independent SHA-256 digests', async () => {
+  const a = { block: 9766134, model: 'gemma-4-26B-TEE', meta: { z: 1, a: 2 } };
+  const b = { meta: { a: 2, z: 1 }, model: 'gemma-4-26B-TEE', block: 9766134 };
+  assert.equal(canonicalizeAuditReceipt(a), canonicalizeAuditReceipt(b));
+  const h1 = await computeSha256Hex(a);
+  const h2 = await computeSha256Hex(b);
+  assert.equal(h1, h2);
+  assert.equal(h1.length, 64);
+  assert.match(h1, /^[0-9a-f]{64}$/);
 });

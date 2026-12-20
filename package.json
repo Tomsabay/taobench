@@ -1,6 +1,6 @@
 {
   "name": "taobench",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Multi-Subnet Bittensor AI Workload Arbitrage, Live Commodity Verification, dTAO AMM Slippage & MCP Copilot",
   "type": "module",
   "license": "MIT",

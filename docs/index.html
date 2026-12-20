@@ -139,11 +139,47 @@
         <div class="card code-card">
           <div class="card-head">
             <h2>Runnable OpenAI-Compatible Router</h2>
-            <button id="copy-snippet-btn" class="btn-subtle" type="button">Copy Snippet</button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button id="copy-snippet-btn" class="btn-subtle" type="button">Copy Snippet</button>
+              <button id="export-docker-btn" class="btn-subtle" type="button">↓ Docker Compose</button>
+              <button id="export-png-btn" class="btn-amber-sm" type="button">↓ Audit PNG</button>
+            </div>
           </div>
           <p class="card-note" id="selected-model-note">Drop-in replacement for centralized OpenAI/Anthropic calls routed over Bittensor SN64 Chutes.</p>
           <pre class="code-box mono" id="router-code">// Loading live SN64 recommendation...</pre>
           <div class="arbitrage-summary" id="arbitrage-summary"></div>
+
+          <div class="v12-panel">
+            <div class="v12-head">
+              <span class="mono amber" style="font-size:11px;letter-spacing:0.06em;">SN64 SERVERLESS vs. SN51 LIUM DEDICATED GPU BREAK-EVEN</span>
+              <select id="breakeven-gpu-select" class="mini-select mono" aria-label="SN51 GPU Benchmark">
+                <option value="rtx-4090" selected>SN51 · RTX 4090 ($0.34/hr)</option>
+                <option value="a100-80gb">SN51 · A100 80GB ($1.15/hr)</option>
+                <option value="h100-80gb">SN51 · H100 80GB ($2.10/hr)</option>
+              </select>
+            </div>
+            <div id="breakeven-summary" class="mono v12-body">Computing SN64 vs SN51 crossover…</div>
+          </div>
+
+          <div class="v12-panel">
+            <div class="v12-head">
+              <span class="mono jade" style="font-size:11px;letter-spacing:0.06em;">FINNEY BLOCK-ANCHORED SHA-256 RECEIPT</span>
+              <span id="receipt-block-pill" class="mono muted" style="font-size:11px;">Finney #—</span>
+            </div>
+            <div id="receipt-anchor-box" class="mono v12-digest">Computing deterministic Web Crypto SHA-256 receipt…</div>
+          </div>
+
+          <div class="v12-panel">
+            <div class="v12-head">
+              <span class="mono" style="font-size:11px;letter-spacing:0.06em;color:var(--ink);">OPTIONAL BYOK LIVE SN64 INFERENCE PROBE</span>
+              <span class="mono muted" style="font-size:10px;">Client-side only · key never stored</span>
+            </div>
+            <div class="byok-row">
+              <input id="byok-key-input" type="password" class="mini-input mono" placeholder="Optional Chutes API key (leave blank for keyless Finney dry-run)" autocomplete="off" />
+              <button id="byok-run-btn" class="btn-subtle" type="button">▶ Run Probe</button>
+            </div>
+            <pre id="byok-output" class="code-box mono" style="max-height:110px;margin-top:8px;font-size:11px;">// Click "Run Probe" for keyless Finney-anchored routing verification, or paste a Chutes key to benchmark live SN64 TTFT.</pre>
+          </div>
         </div>
       </div>
     </section>
@@ -277,6 +313,7 @@
               <button class="btn-subtle mcp-run-btn" data-tool="audit_subnet_metagraph" type="button">▶ audit_subnet_metagraph(64)</button>
               <button class="btn-subtle mcp-run-btn" data-tool="compare_multi_subnet_health" type="button">▶ compare_multi_subnet_health</button>
               <button class="btn-subtle mcp-run-btn" data-tool="get_gpu_fleet_capacity" type="button">▶ get_gpu_fleet_capacity</button>
+              <button class="btn-subtle mcp-run-btn" data-tool="verify_finney_rpc_state" type="button">▶ verify_finney_rpc_state</button>
             </div>
             <pre class="code-box mono" id="mcp-play-output" style="max-height:240px;margin-top:10px;">// Click a live MCP tool above to see the exact JSON-RPC 2.0 request &amp; live Bittensor Mainnet response.</pre>
           </div>
@@ -312,7 +349,7 @@ node src/cli/taobench.mjs rpc</pre>
 
   <footer class="footer">
     <div class="footer-inner mono">
-      <span>TaoBench v1.0.0 · MIT License · Built for 2026 Bittensor Global Hackathon (Track 3)</span>
+      <span>TaoBench v1.2.0 · MIT License · Built for 2026 Bittensor Global Hackathon (Track 3)</span>
       <span>Live Public Sources: Taoswap API · Chutes SN64 API · HuggingFace · Finney RPC</span>
     </div>
   </footer>

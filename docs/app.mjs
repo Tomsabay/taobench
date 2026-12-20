@@ -1,5 +1,6 @@
 import {
   CENTRALIZED_BASELINES,
+  SN51_DEDICATED_BENCHMARKS,
   TRACKED_SUBNETS,
   WORKLOAD_PROFILES,
 } from './core/constants.mjs';
@@ -7,6 +8,7 @@ import {
   fetchChutesModels,
   fetchChutesNodes,
   fetchChutesUtilization,
+  fetchFinneyRpcStatus,
   fetchHuggingFaceOrgArtifacts,
   fetchTaoswapMetagraph,
   fetchTaoswapMinerRewards,
@@ -14,16 +16,23 @@ import {
 } from './core/clients.mjs';
 import {
   auditSubnet,
+  generateDockerComposeSnippet,
   generateRouterSnippet,
   routeInferenceWorkload,
   summarizeGpuFleet,
 } from './core/engine.mjs';
-import { scoreSubnetHealth, simulateDtaoSlippage } from './core/math.mjs';
+import {
+  computeServerlessVsDedicatedBreakeven,
+  computeSha256Hex,
+  scoreSubnetHealth,
+  simulateDtaoSlippage,
+} from './core/math.mjs';
 
 const state = {
   subnetsRaw: [],
   rewardsById: new Map(),
   taoUsd: 0,
+  finneyRpc: null,
   chutesModels: { total: 0, items: [] },
   chutesUtil: { entries: [] },
   chutesNodes: { nodes: {} },
@@ -31,6 +40,7 @@ const state = {
   trackedRows: [],
   lastArbitrage: null,
   selectedModel: null,
+  lastReceipt: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -116,7 +126,57 @@ async function renderArbitrage() {
   $('router-meta').textContent = `${res.eligibleCandidates} eligible · ${res.baseline.label}`;
 
   state.selectedModel = best;
+  const updateReceiptAndBreakeven = async (model) => {
+    const prof = WORKLOAD_PROFILES[profile] || WORKLOAD_PROFILES.coding;
+    const gpuId = $('breakeven-gpu-select').value;
+    const gpu = SN51_DEDICATED_BENCHMARKS[gpuId] || SN51_DEDICATED_BENCHMARKS['rtx-4090'];
+    const be = computeServerlessVsDedicatedBreakeven({
+      monthlyMillions,
+      inputRatio: prof.inputRatio,
+      outputRatio: prof.outputRatio,
+      chuteInputPerMUsd: model.inputPerMUsd,
+      chuteOutputPerMUsd: model.outputPerMUsd,
+      gpuHourlyUsd: gpu.hourlyUsd,
+    });
+    const tierBadge =
+      be.recommendedTier === 'SN64_SERVERLESS'
+        ? `<span class="pill pill-tee">USE SN64 SERVERLESS</span>`
+        : `<span class="pill pill-grade-C">RENT SN51 DEDICATED GPU</span>`;
+    $('breakeven-summary').innerHTML = `
+      ${tierBadge} &nbsp; SN64: <strong class="jade">${fmtUsd(be.serverlessMonthlyUsd)}/mo</strong> vs ${escapeHtml(gpu.label)}: <strong class="amber">${fmtUsd(be.dedicatedMonthlyUsd)}/mo</strong><br/>
+      <span class="muted">Crossover: ${be.breakEvenMillions !== null ? `${be.breakEvenMillions.toLocaleString()}M tokens/mo` : 'N/A'} · Saves ${fmtUsd(be.deltaMonthlyUsd)}/mo (${escapeHtml(gpu.notes)})</span>
+    `;
+
+    const finneyBlock = state.finneyRpc?.blockNumber || null;
+    const finneyBlockHash = state.finneyRpc?.blockHash || null;
+    const receiptPayload = {
+      version: 'taobench-v1.2',
+      finneyBlock,
+      finneyBlockHash,
+      taoUsd: Number((state.taoUsd || 0).toFixed(2)),
+      profile,
+      baseline: res.baseline.id,
+      monthlyMillions,
+      selectedModel: model.name,
+      tee: Boolean(model.tee),
+      sn64MonthlyUsd: model.arbitrage.decentralizedMonthlyUsd,
+      baselineMonthlyUsd: model.arbitrage.centralizedMonthlyUsd,
+      annualSavingsUsd: model.arbitrage.annualSavingsUsd,
+      recommendedTier: be.recommendedTier,
+      trackedSubnets: state.trackedRows.length,
+    };
+    const sha256 = await computeSha256Hex(receiptPayload);
+    state.lastReceipt = { payload: receiptPayload, breakeven: be, gpu, sha256 };
+    $('receipt-block-pill').textContent = finneyBlock
+      ? `Finney #${finneyBlock.toLocaleString()} (${state.finneyRpc?.peers || 0} peers)`
+      : 'Finney Live';
+    $('receipt-anchor-box').innerHTML = `SHA-256: <span class="jade">${sha256}</span>${
+      finneyBlockHash ? `<br/>Block Hash: <span class="amber">${escapeHtml(finneyBlockHash)}</span>` : ''
+    }`;
+  };
+
   const renderSelectedSnippet = (model) => {
+    state.selectedModel = model;
     $('selected-model-note').textContent = `${model.name} · ${model.invocationCount.toLocaleString()} live calls · ${(model.utilization5m * 100).toFixed(1)}% 5m util`;
     $('router-code').textContent = generateRouterSnippet({
       modelName: model.name,
@@ -128,6 +188,7 @@ async function renderArbitrage() {
       <div class="mini-stat"><span>SN64 CHUTES / MO</span><strong class="jade">${fmtUsd(model.arbitrage.decentralizedMonthlyUsd)}</strong></div>
       <div class="mini-stat"><span>ANNUAL SAVINGS</span><strong class="amber">${fmtUsd(model.arbitrage.annualSavingsUsd)}</strong></div>
     `;
+    updateReceiptAndBreakeven(model);
   };
   renderSelectedSnippet(best);
 
@@ -255,7 +316,8 @@ function renderSparklineSvg(points, changePct) {
 }
 
 function renderMatrix() {
-  $('matrix-timestamp').textContent = `Synced ${new Date().toLocaleTimeString()} · 10 live subnets`;
+  const blk = state.finneyRpc?.blockNumber ? ` · Finney #${state.finneyRpc.blockNumber.toLocaleString()}` : '';
+  $('matrix-timestamp').textContent = `Synced ${new Date().toLocaleTimeString()} · 10 live subnets${blk}`;
   const tbody = $('matrix-tbody');
   tbody.innerHTML = state.trackedRows
     .map(
@@ -354,12 +416,13 @@ async function syncAllLive() {
   setLiveStatus('SYNCING FINNEY…');
   const hfTargets = TRACKED_SUBNETS.filter((s) => s.hfOrg);
   try {
-    const [subsRes, rewardsRes, modelsRes, utilRes, nodesRes, ...hfRes] = await Promise.all([
+    const [subsRes, rewardsRes, modelsRes, utilRes, nodesRes, rpcRes, ...hfRes] = await Promise.all([
       fetchTaoswapSubnets(),
       fetchTaoswapMinerRewards().catch(() => ({ taoUsd: 0 })),
       fetchChutesModels({ limit: 80 }),
       fetchChutesUtilization().catch(() => ({ entries: [] })),
       fetchChutesNodes().catch(() => ({ nodes: {} })),
+      fetchFinneyRpcStatus().catch(() => null),
       ...hfTargets.map((s) =>
         fetchHuggingFaceOrgArtifacts(s.hfOrg, s.hfKind || 'datasets').catch(() => ({ org: s.hfOrg, count: 0 }))
       ),
@@ -368,20 +431,24 @@ async function syncAllLive() {
     state.subnetsRaw = subsRes.subnets;
     state.rewardsById = new Map((rewardsRes.subnets || []).map((r) => [Number(r.netuid), r]));
     state.taoUsd = rewardsRes.taoUsd || 0;
+    state.finneyRpc = rpcRes;
     state.chutesModels = modelsRes;
     state.chutesUtil = utilRes;
     state.chutesNodes = nodesRes;
     state.hfByOrg = new Map(hfRes.filter((x) => x?.org).map((x) => [x.org, x]));
 
     $('kpi-tao').textContent = state.taoUsd > 0 ? `$${state.taoUsd.toFixed(2)}` : 'LIVE';
-    $('kpi-subnets').textContent = `${state.subnetsRaw.length} on-chain subnets`;
+    $('kpi-subnets').textContent = rpcRes?.blockNumber
+      ? `${state.subnetsRaw.length} subnets · Finney #${rpcRes.blockNumber.toLocaleString()}`
+      : `${state.subnetsRaw.length} on-chain subnets`;
 
     buildTrackedRows();
     renderFleet();
     await renderArbitrage();
     renderMatrix();
     renderAmm();
-    setLiveStatus(`MAINNET LIVE · ${state.subnetsRaw.length} SUBNETS`);
+    const blkTag = rpcRes?.blockNumber ? ` · #${rpcRes.blockNumber.toLocaleString()}` : '';
+    setLiveStatus(`MAINNET LIVE · ${state.subnetsRaw.length} SUBNETS${blkTag}`);
   } catch (err) {
     setLiveStatus(`SYNC ERROR`, true);
     console.error('TaoBench sync failed:', err);
@@ -403,7 +470,7 @@ function wireEvents() {
     });
   });
 
-  ['profile-select', 'baseline-select', 'volume-range', 'tee-toggle'].forEach((id) => {
+  ['profile-select', 'baseline-select', 'volume-range', 'tee-toggle', 'breakeven-gpu-select'].forEach((id) => {
     $(id).addEventListener('input', () => renderArbitrage());
     $(id).addEventListener('change', () => renderArbitrage());
   });
@@ -415,6 +482,176 @@ function wireEvents() {
     await navigator.clipboard.writeText($('router-code').textContent);
     $('copy-snippet-btn').textContent = 'Copied ✓';
     setTimeout(() => ($('copy-snippet-btn').textContent = 'Copy Snippet'), 1500);
+  });
+
+  $('export-docker-btn').addEventListener('click', () => {
+    const m = state.selectedModel;
+    const yaml = generateDockerComposeSnippet({
+      modelName: m?.name || 'Qwen/Qwen3-Coder-Next-TEE',
+      teeRequired: Boolean(m?.tee),
+      finneyBlock: state.finneyRpc?.blockNumber || null,
+    });
+    const blob = new Blob([yaml], { type: 'text/yaml;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'docker-compose.taobench.yml';
+    a.click();
+  });
+
+  $('export-png-btn').addEventListener('click', () => {
+    const r = state.lastReceipt;
+    const m = state.selectedModel;
+    if (!r || !m) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 675;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#090c10';
+    ctx.fillRect(0, 0, 1200, 675);
+    ctx.fillStyle = '#f2a900';
+    ctx.fillRect(0, 0, 1200, 6);
+    ctx.fillStyle = '#f2a900';
+    ctx.font = '600 18px monospace';
+    ctx.fillText('TAOBENCH v1.2 · FINNEY MAINNET ANCHORED MULTI-SUBNET AUDIT RECEIPT', 48, 56);
+    ctx.fillStyle = '#f0ede6';
+    ctx.font = '700 34px sans-serif';
+    ctx.fillText(`${m.name}${m.tee ? '  [HARDWARE TEE]' : ''}`, 48, 108);
+    ctx.fillStyle = '#9aa3b2';
+    ctx.font = '16px monospace';
+    ctx.fillText(
+      `Finney Block #${r.payload.finneyBlock ? r.payload.finneyBlock.toLocaleString() : 'LIVE'} · TAO/USD $${r.payload.taoUsd.toFixed(2)} · 10 Live Subnets Audited · ${new Date().toISOString()}`,
+      48,
+      142
+    );
+
+    const cards = [
+      { label: 'CENTRALIZED BASELINE / MO', val: fmtUsd(m.arbitrage.centralizedMonthlyUsd), color: '#ff4d5e' },
+      { label: 'SN64 CHUTES / MO', val: fmtUsd(m.arbitrage.decentralizedMonthlyUsd), color: '#00d68f' },
+      { label: 'ANNUAL ARBITRAGE SAVED', val: `${fmtUsd(m.arbitrage.annualSavingsUsd)} (-${m.arbitrage.savingsPct.toFixed(1)}%)`, color: '#f2a900' },
+    ];
+    cards.forEach((c, idx) => {
+      const x = 48 + idx * 374;
+      ctx.fillStyle = '#11161d';
+      ctx.fillRect(x, 174, 352, 118);
+      ctx.strokeStyle = 'rgba(240,237,230,0.14)';
+      ctx.strokeRect(x, 174, 352, 118);
+      ctx.fillStyle = '#9aa3b2';
+      ctx.font = '13px monospace';
+      ctx.fillText(c.label, x + 20, 208);
+      ctx.fillStyle = c.color;
+      ctx.font = '700 28px monospace';
+      ctx.fillText(c.val, x + 20, 260);
+    });
+
+    ctx.fillStyle = '#11161d';
+    ctx.fillRect(48, 318, 1104, 152);
+    ctx.strokeStyle = 'rgba(240,237,230,0.14)';
+    ctx.strokeRect(48, 318, 1104, 152);
+    ctx.fillStyle = '#f2a900';
+    ctx.font = '600 15px monospace';
+    ctx.fillText('SN64 SERVERLESS vs. SN51 DEDICATED GPU BREAK-EVEN & 10-SUBNET HEALTH', 68, 352);
+    ctx.fillStyle = '#f0ede6';
+    ctx.font = '16px monospace';
+    ctx.fillText(
+      `Recommendation: ${r.breakeven.recommendedTier} · Crossover: ${r.breakeven.breakEvenMillions ? r.breakeven.breakEvenMillions.toLocaleString() + 'M tok/mo' : 'N/A'} (${r.gpu.label})`,
+      68,
+      388
+    );
+    const topSubs = state.trackedRows
+      .slice(0, 5)
+      .map((s) => `SN${s.netuid} ${s.name}[${s.health.grade}:${s.health.total}]`)
+      .join('  |  ');
+    ctx.fillStyle = '#00d68f';
+    ctx.font = '14px monospace';
+    ctx.fillText(`Top Audited Subnets: ${topSubs}`, 68, 424);
+    ctx.fillStyle = '#9aa3b2';
+    ctx.fillText(`SN64 Live Fleet: ${$('kpi-gpus').textContent} idle GPUs · ${$('kpi-models').textContent} live models`, 68, 452);
+
+    ctx.fillStyle = '#06080b';
+    ctx.fillRect(48, 494, 1104, 116);
+    ctx.strokeStyle = 'rgba(0,214,143,0.35)';
+    ctx.strokeRect(48, 494, 1104, 116);
+    ctx.fillStyle = '#00d68f';
+    ctx.font = '600 14px monospace';
+    ctx.fillText('CRYPTOGRAPHIC AUDIT ANCHOR (WEB CRYPTO SHA-256 + FINNEY BLOCK HASH)', 68, 526);
+    ctx.fillStyle = '#f0ede6';
+    ctx.font = '14px monospace';
+    ctx.fillText(`SHA-256:    ${r.sha256}`, 68, 558);
+    ctx.fillStyle = '#f2a900';
+    ctx.fillText(`Block Hash: ${r.payload.finneyBlockHash || 'live-finney-header'}`, 68, 588);
+
+    ctx.fillStyle = '#9aa3b2';
+    ctx.font = '13px monospace';
+    ctx.fillText('github.com/Tomsabay/taobench · tomsabay.github.io/taobench · 2026 Bittensor Global Hackathon Track 3', 48, 646);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `taobench-audit-block-${r.payload.finneyBlock || 'live'}.png`;
+    a.click();
+  });
+
+  $('byok-run-btn').addEventListener('click', async () => {
+    const m = state.selectedModel;
+    const key = $('byok-key-input').value.trim();
+    const out = $('byok-output');
+    if (!m) {
+      out.textContent = '// Wait for live SN64 sync to complete first.';
+      return;
+    }
+    const t0 = performance.now();
+    if (!key) {
+      const finney = await fetchFinneyRpcStatus().catch(() => state.finneyRpc);
+      const ms = Math.round(performance.now() - t0);
+      out.textContent = JSON.stringify(
+        {
+          mode: 'keyless_finney_dry_run',
+          latencyMs: ms,
+          targetEndpoint: 'https://llm.chutes.ai/v1/chat/completions',
+          selectedModel: m.name,
+          teeEnclave: Boolean(m.tee),
+          live5mUtilizationPct: Number((m.utilization5m * 100).toFixed(1)),
+          finneyBlock: finney?.blockNumber || null,
+          finneyBlockHash: finney?.blockHash || null,
+          receiptSha256: state.lastReceipt?.sha256 || null,
+        },
+        null,
+        2
+      );
+      return;
+    }
+    out.textContent = `// Calling live SN64 Chutes (${m.name}) directly from browser…`;
+    try {
+      const resp = await fetch('https://llm.chutes.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model: m.name,
+          messages: [{ role: 'user', content: 'Respond in 10 words: confirm live Bittensor SN64 Chutes inference.' }],
+          max_tokens: 48,
+        }),
+      });
+      const ms = Math.round(performance.now() - t0);
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${JSON.stringify(data).slice(0, 200)}`);
+      out.textContent = JSON.stringify(
+        {
+          mode: 'live_byok_sn64_chutes',
+          latencyMs: ms,
+          model: m.name,
+          teeEnclave: Boolean(m.tee),
+          reply: data?.choices?.[0]?.message?.content || '',
+          usage: data?.usage || null,
+          finneyBlock: state.finneyRpc?.blockNumber || null,
+        },
+        null,
+        2
+      );
+    } catch (err) {
+      out.textContent = `// Live BYOK probe error: ${err?.message || err}`;
+    }
   });
 
   $('copy-mcp-btn').addEventListener('click', async () => {
@@ -446,17 +683,20 @@ function wireEvents() {
     a.click();
   });
 
-  $('export-json-btn').addEventListener('click', () => {
+  $('export-json-btn').addEventListener('click', async () => {
     const payload = {
+      version: 'taobench-v1.2',
       generatedAt: new Date().toISOString(),
       taoUsd: state.taoUsd,
+      finneyRpc: state.finneyRpc,
       totalSubnetsOnChain: state.subnetsRaw.length,
       trackedSubnets: state.trackedRows.map(({ sparkline7d, ...rest }) => rest),
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const sha256Digest = await computeSha256Hex(payload);
+    const blob = new Blob([JSON.stringify({ ...payload, sha256Digest }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `taobench-10subnet-audit-${Date.now()}.json`;
+    a.download = `taobench-10subnet-audit-block-${state.finneyRpc?.blockNumber || 'live'}.json`;
     a.click();
   });
 
@@ -495,6 +735,9 @@ function wireEvents() {
             taoUsd: state.taoUsd,
             tracked: state.trackedRows.map((s) => ({ netuid: s.netuid, name: s.name, grade: s.health.grade, score: s.health.total, emissionPct: s.emissionPercent, dailyMinerUsd: Math.round(s.dailyMinerRewardsUsd), verified: s.commodityVerified })),
           };
+        } else if (tool === 'verify_finney_rpc_state') {
+          result = await fetchFinneyRpcStatus();
+          state.finneyRpc = result;
         } else {
           result = summarizeGpuFleet(state.chutesNodes.nodes);
         }

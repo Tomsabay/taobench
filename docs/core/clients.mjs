@@ -151,12 +151,28 @@ export async function fetchFinneyRpcStatus(opts = {}) {
   ]);
   const blockHex = headerResp.data?.result?.number || '0x0';
   const blockNumber = Number.parseInt(blockHex, 16) || 0;
+  let blockHash = null;
+  if (blockNumber > 0) {
+    try {
+      const hashResp = await fetchJsonWithTimeout(FINNEY_RPC_URL, {
+        ...opts,
+        method: 'POST',
+        body: { id: 3, jsonrpc: '2.0', method: 'chain_getBlockHash', params: [blockNumber] },
+      });
+      if (typeof hashResp.data?.result === 'string') {
+        blockHash = hashResp.data.result;
+      }
+    } catch {
+      blockHash = headerResp.data?.result?.parentHash || null;
+    }
+  }
   return {
     endpoint: FINNEY_RPC_URL,
     peers: Number(healthResp.data?.result?.peers) || 0,
     isSyncing: Boolean(healthResp.data?.result?.isSyncing),
     blockHex,
     blockNumber,
+    blockHash,
     latencyMs: Math.round((healthResp.latencyMs + headerResp.latencyMs) / 2),
   };
 }

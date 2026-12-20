@@ -283,3 +283,68 @@ export function scoreSubnetHealth({
     flags,
   };
 }
+
+/**
+ * Compares SN64 Chutes serverless per-token pricing against renting a dedicated
+ * bare-metal GPU on SN51 Lium (730 hrs/mo), computing exact break-even volume (M tokens/mo).
+ */
+export function computeServerlessVsDedicatedBreakeven({
+  monthlyMillions,
+  inputRatio,
+  outputRatio,
+  chuteInputPerMUsd,
+  chuteOutputPerMUsd,
+  gpuHourlyUsd,
+  hoursPerMonth = 730,
+}) {
+  const vol = Math.max(0, Number(monthlyMillions) || 0);
+  const blendedPerMUsd =
+    Math.max(0, Number(inputRatio) || 0) * Math.max(0, Number(chuteInputPerMUsd) || 0) +
+    Math.max(0, Number(outputRatio) || 0) * Math.max(0, Number(chuteOutputPerMUsd) || 0);
+  const dedicatedMonthlyUsd = Math.max(0, Number(gpuHourlyUsd) || 0) * Math.max(1, Number(hoursPerMonth) || 730);
+  const serverlessMonthlyUsd = vol * blendedPerMUsd;
+  const breakEvenMillions = blendedPerMUsd > 0 ? dedicatedMonthlyUsd / blendedPerMUsd : Infinity;
+  const recommendedTier =
+    serverlessMonthlyUsd <= dedicatedMonthlyUsd ? 'SN64_SERVERLESS' : 'SN51_DEDICATED';
+  const deltaMonthlyUsd = Math.abs(dedicatedMonthlyUsd - serverlessMonthlyUsd);
+
+  return {
+    blendedPerMUsd: Number(blendedPerMUsd.toFixed(6)),
+    serverlessMonthlyUsd: Number(serverlessMonthlyUsd.toFixed(2)),
+    dedicatedMonthlyUsd: Number(dedicatedMonthlyUsd.toFixed(2)),
+    breakEvenMillions: Number.isFinite(breakEvenMillions)
+      ? Number(breakEvenMillions.toFixed(1))
+      : null,
+    recommendedTier,
+    deltaMonthlyUsd: Number(deltaMonthlyUsd.toFixed(2)),
+  };
+}
+
+/**
+ * Produces deterministic sorted-key canonical JSON for Finney-anchored SHA-256 receipts.
+ */
+export function canonicalizeAuditReceipt(value) {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((v) => canonicalizeAuditReceipt(v)).join(',')}]`;
+  }
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalizeAuditReceipt(value[k])}`).join(',')}}`;
+}
+
+/**
+ * Computes lowercase hex SHA-256 digest using standard Web Crypto (browser + Node 20+).
+ */
+export async function computeSha256Hex(input) {
+  const text = typeof input === 'string' ? input : canonicalizeAuditReceipt(input);
+  const bytes = new TextEncoder().encode(text);
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Web Crypto subtle.digest requires HTTPS, localhost, or Node 20+');
+  }
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}

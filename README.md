@@ -4,7 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](./LICENSE)
 
 **Live Web Terminal (Zero API Keys, 100% Live Mainnet):** https://tomsabay.github.io/taobench/  
-**Built for:** 2026 Bittensor Global Hackathon — **Track 3: Build with Bittensor Subnets**
+**Built for:** 2026 Bittensor Global Hackathon — **Track 3: Build with Bittensor Subnets**  
+**Latest Release:** **v1.2.0** — adds direct browser **Finney RPC Block-Hash Anchoring (`SHA-256` Web Crypto Audit Receipts)**, 1-click **`1200×675` Executive Audit PNG** & runnable **`docker-compose.taobench.yml`** exports, **SN64 Serverless vs. SN51 Lium Dedicated GPU Break-Even Calculator**, optional client-side **BYOK Live SN64 Chutes Inference Probe**, and all **5/5 live in-browser MCP JSON-RPC tools**.
 
 ---
 

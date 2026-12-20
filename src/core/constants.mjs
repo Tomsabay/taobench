@@ -206,3 +206,28 @@ export const WORKLOAD_PROFILES = {
     requireTee: false,
   },
 };
+
+/**
+ * Transparent reference spot hourly rates on Bittensor SN51 (Lium / Celium)
+ * decentralized bare-metal GPU compute for serverless SN64 vs dedicated SN51 break-even modeling.
+ */
+export const SN51_DEDICATED_BENCHMARKS = {
+  'rtx-4090': {
+    id: 'rtx-4090',
+    label: 'SN51 Lium · 1× RTX 4090 (24GB)',
+    hourlyUsd: 0.34,
+    notes: 'Ideal for 7B–32B quantized vLLM endpoints',
+  },
+  'a100-80gb': {
+    id: 'a100-80gb',
+    label: 'SN51 Lium · 1× A100 SXM (80GB)',
+    hourlyUsd: 1.15,
+    notes: 'Ideal for 70B FP8 or heavy concurrent batching',
+  },
+  'h100-80gb': {
+    id: 'h100-80gb',
+    label: 'SN51 Lium · 1× H100 SXM (80GB)',
+    hourlyUsd: 2.1,
+    notes: 'High-throughput dedicated vLLM + TensorRT-LLM',
+  },
+};
